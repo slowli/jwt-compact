@@ -29,9 +29,6 @@ fn hs256_reference() {
 
     let key = Base64UrlUnpadded::decode_vec(KEY).unwrap();
     let key = Hs256Key::new(key);
-    #[allow(deprecated)] // Check that the deprecated API still works
-    Hs256.validate_integrity::<Obj>(&token, &key).unwrap();
-
     let validated_token = Hs256.validator::<Obj>(&key).validate(&token).unwrap();
     assert_eq!(
         validated_token.claims().expiration.unwrap().timestamp(),
@@ -44,10 +41,6 @@ fn hs256_reference() {
     );
 
     let checked_key = StrongKey::try_from(key).unwrap();
-    #[allow(deprecated)] // Check that the deprecated API still works
-    StrongAlg(Hs256)
-        .validate_integrity::<Obj>(&token, &checked_key)
-        .unwrap();
     StrongAlg(Hs256)
         .validator::<Obj>(&checked_key)
         .validate(&token)
@@ -76,10 +69,6 @@ fn hs384_reference() {
     assert_eq!(token.header().token_type, Some("JWT".to_owned()));
 
     let key = Hs384Key::from(KEY);
-    #[allow(deprecated)] // Check that the deprecated API still works
-    Hs384
-        .validate_integrity::<SampleClaims>(&token, &key)
-        .unwrap();
     let token = Hs384
         .validator::<SampleClaims>(&key)
         .validate(&token)

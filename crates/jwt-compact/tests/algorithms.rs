@@ -382,7 +382,7 @@ fn es256k_algorithm() {
 
     #[cfg(feature = "es256k")]
     fn bytes_to_sk(bytes: [u8; 32]) -> Option<SecretKey> {
-        SecretKey::from_byte_array(bytes).ok()
+        SecretKey::from_secret_bytes(bytes).ok()
     }
 
     #[cfg(feature = "k256")]

@@ -2,14 +2,13 @@
 
 use alloc::borrow::Cow;
 use core::{marker::PhantomData, num::NonZeroUsize};
-use std::sync::LazyLock;
 
 use secp256k1::{
-    All, Message, PublicKey, Secp256k1, SecretKey,
+    Message, PublicKey, SecretKey,
     constants::{
         COMPACT_SIGNATURE_SIZE, FIELD_SIZE, SECRET_KEY_SIZE, UNCOMPRESSED_PUBLIC_KEY_SIZE,
     },
-    ecdsa::Signature,
+    ecdsa,
 };
 use sha2::{
     Digest, Sha256,
@@ -28,11 +27,11 @@ use crate::{
 /// Byte size of a serialized EC coordinate.
 const COORDINATE_SIZE: usize = FIELD_SIZE.len();
 
-impl AlgorithmSignature for Signature {
+impl AlgorithmSignature for ecdsa::Signature {
     const LENGTH: Option<NonZeroUsize> = NonZeroUsize::new(COMPACT_SIGNATURE_SIZE);
 
     fn try_from_slice(slice: &[u8]) -> anyhow::Result<Self> {
-        Signature::from_compact(slice).map_err(Into::into)
+        ecdsa::Signature::from_compact(slice).map_err(Into::into)
     }
 
     fn as_bytes(&self) -> Cow<'_, [u8]> {
@@ -49,7 +48,6 @@ impl AlgorithmSignature for Signature {
 #[derive(Debug)]
 #[cfg_attr(docsrs, doc(cfg(any(feature = "es256k", feature = "k256"))))]
 pub struct Es256k<D = Sha256> {
-    context: Secp256k1<All>,
     _digest: PhantomData<D>,
 }
 
@@ -58,10 +56,7 @@ where
     D: FixedOutputReset<OutputSize = U32> + BlockSizeUser + Clone + Default + HashMarker,
 {
     fn default() -> Self {
-        Es256k {
-            context: Secp256k1::new(),
-            _digest: PhantomData,
-        }
+        Self::new()
     }
 }
 
@@ -73,9 +68,8 @@ where
     /// This is a (moderately) expensive operation, so if necessary, the algorithm should
     /// be `clone()`d rather than created anew.
     #[cfg_attr(docsrs, doc(cfg(feature = "es256k")))]
-    pub fn new(context: Secp256k1<All>) -> Self {
-        Es256k {
-            context,
+    pub const fn new() -> Self {
+        Self {
             _digest: PhantomData,
         }
     }
@@ -87,7 +81,7 @@ where
 {
     type SigningKey = SecretKey;
     type VerifyingKey = PublicKey;
-    type Signature = Signature;
+    type Signature = ecdsa::Signature;
 
     fn name(&self) -> Cow<'static, str> {
         Cow::Borrowed("ES256K")
@@ -98,7 +92,7 @@ where
         digest.update(message);
         let message = Message::from_digest(digest.finalize().into());
 
-        self.context.sign_ecdsa(message, signing_key)
+        ecdsa::sign(message, signing_key)
     }
 
     fn verify_signature(
@@ -118,9 +112,7 @@ where
         let mut normalized_signature = *signature;
         normalized_signature.normalize_s();
 
-        self.context
-            .verify_ecdsa(message, &normalized_signature, verifying_key)
-            .is_ok()
+        ecdsa::verify(&normalized_signature, message, verifying_key).is_ok()
     }
 }
 
@@ -129,13 +121,11 @@ where
 impl SigningKey<Es256k> for SecretKey {
     fn from_slice(raw: &[u8]) -> anyhow::Result<Self> {
         let raw = <[u8; SECRET_KEY_SIZE]>::try_from(raw)?;
-        Self::from_byte_array(raw).map_err(From::from)
+        Self::from_secret_bytes(raw).map_err(From::from)
     }
 
     fn to_verifying_key(&self) -> PublicKey {
-        static CONTEXT: LazyLock<Secp256k1<All>> = LazyLock::new(Secp256k1::new);
-
-        PublicKey::from_secret_key(&CONTEXT, self)
+        PublicKey::from_secret_key(self)
     }
 
     fn as_bytes(&self) -> SecretBytes<'_> {
@@ -160,7 +150,7 @@ fn create_jwk<'a>(pk: &PublicKey, sk: Option<&'a SecretKey>) -> JsonWebKey<'a> {
         curve: "secp256k1".into(),
         x: Cow::Owned(uncompressed[1..=COORDINATE_SIZE].to_vec()),
         y: Cow::Owned(uncompressed[(1 + COORDINATE_SIZE)..].to_vec()),
-        secret: sk.map(|sk| SecretBytes::borrowed(&sk.as_ref()[..])),
+        secret: sk.map(|sk| SecretBytes::borrowed(sk.as_secret_bytes())),
     }
 }
 
@@ -211,7 +201,7 @@ impl TryFrom<&JsonWebKey<'_>> for SecretKey {
                 actual: sk_bytes.len(),
             })?;
 
-        let sk = SecretKey::from_byte_array(sk_bytes).map_err(JwkError::custom)?;
+        let sk = SecretKey::from_secret_bytes(sk_bytes).map_err(JwkError::custom)?;
         jwk.ensure_key_match(sk)
     }
 }

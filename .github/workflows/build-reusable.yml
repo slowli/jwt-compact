@@ -107,7 +107,7 @@ jobs:
       - name: Run WASM
         run: (cd e2e-tests/wasm; npm test)
 
-  build-nostd:
+  build-nightly:
     needs:
       - build
 
@@ -117,7 +117,7 @@ jobs:
         working-directory: e2e-tests/no-std
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install qemu
         run: |
@@ -134,8 +134,8 @@ jobs:
         uses: actions/cache@v6
         with:
           path: target
-          key: ${{ runner.os }}-nostd-cargo-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: ${{ runner.os }}-nostd-cargo
+          key: ${{ runner.os }}-nightly-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-nightly-cargo
 
       # Since we need a nightly toolchain for the no-std crate, we perform checks for it separately.
       - name: Clippy
@@ -145,3 +145,27 @@ jobs:
         run: cargo run -p jwt-compact-nostd --release --features ed25519
       - name: Run binary (rsa)
         run: cargo run -p jwt-compact-nostd --release --features rsa
+
+      - name: Build docs
+        run: |
+          cargo clean --doc && \
+          cargo rustdoc -p jwt-compact --features exonum-crypto,p256,es256k,rsa -- \
+            -D warnings \
+            --cfg docsrs -Z unstable-options \
+            --extern-html-root-url base64ct=https://docs.rs/base64ct/1.5.2 \
+            --extern-html-root-url exonum-crypto=https://docs.rs/exonum-crypto/1.0.0 \
+            --extern-html-root-url anyhow=https://docs.rs/anyhow/~1.0 \
+            --extern-html-root-url secp256k1=https://docs.rs/secp256k1/~0.27 \
+            --extern-html-root-url serde_json=https://docs.rs/serde_json/~1 \
+            --extern-html-root-url serde_cbor=https://docs.rs/serde_cbor/~0.11 \
+            --extern-html-root-url rsa=https://docs.rs/rsa/~0.9
+
+      - name: Setup Pages
+        id: pages
+        uses: actions/configure-pages@v6
+        # if: github.event_name == 'push' && github.ref_type == 'branch'
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v5
+        # if: github.event_name == 'push' && github.ref_type == 'branch'
+        with:
+          path: 'target/doc'

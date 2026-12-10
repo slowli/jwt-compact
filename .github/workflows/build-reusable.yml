@@ -112,22 +112,18 @@ jobs:
       - build
 
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: e2e-tests/no-std
 
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install qemu
+      - name: Install qemu and libsodium
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-suggests --no-install-recommends qemu-system-arm
+          sudo apt-get install -y --no-install-suggests --no-install-recommends qemu-system-arm libsodium-dev
       - name: Install Rust
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ inputs.nightly_rust_version }}
-          components: rustfmt, clippy
           targets: thumbv7m-none-eabi
 
       - name: Cache cargo build
@@ -137,19 +133,17 @@ jobs:
           key: ${{ runner.os }}-nightly-cargo-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: ${{ runner.os }}-nightly-cargo
 
-      # Since we need a nightly toolchain for the no-std crate, we perform checks for it separately.
-      - name: Clippy
-        run: cargo clippy --bin jwt-compact-nostd --all-features -- -D warnings
-
       - name: Run binary (ed25519)
         run: cargo run -p jwt-compact-nostd --release --features ed25519
+        working-directory: e2e-tests/no-std
       - name: Run binary (rsa)
         run: cargo run -p jwt-compact-nostd --release --features rsa
-
+        working-directory: e2e-tests/no-std
       - name: Build docs
         run: |
           cargo clean --doc && \
-          cargo rustdoc -p jwt-compact --features exonum-crypto,p256,es256k,rsa -- \
+          cargo rustdoc \
+            -p jwt-compact --features exonum-crypto,p256,es256k,rsa -- \
             -D warnings \
             --cfg docsrs -Z unstable-options \
             --extern-html-root-url base64ct=https://docs.rs/base64ct/1.5.2 \

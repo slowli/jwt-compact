@@ -18,6 +18,8 @@ ignore = [
   # The `bare-metal` crate has been deprecated and archived.
   # Used only for end-to-end testing.
   "RUSTSEC-2026-0110",
+  # `chrono` is unmaintained. FIXME: switch to jiff
+  "RUSTSEC-2026-0543",
 ]
 
 [licenses]

@@ -157,9 +157,9 @@ jobs:
       - name: Setup Pages
         id: pages
         uses: actions/configure-pages@v6
-        # if: github.event_name == 'push' && github.ref_type == 'branch'
+        if: github.event_name == 'push' && github.ref_type == 'branch'
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
-        # if: github.event_name == 'push' && github.ref_type == 'branch'
+        if: github.event_name == 'push' && github.ref_type == 'branch'
         with:
           path: 'target/doc'

@@ -52,7 +52,7 @@ jobs:
     needs:
       - build
       - build-msrv
-    # if: github.event_name == 'push' && github.ref_type == 'branch'
+    if: github.event_name == 'push' && github.ref_type == 'branch'
     permissions:
       pages: write
       id-token: write

@@ -359,7 +359,7 @@ impl TryFrom<RsaPrivateKey> for StrongKey<RsaPrivateKey> {
     type Error = WeakKeyError<RsaPrivateKey>;
 
     fn try_from(key: RsaPrivateKey) -> Result<Self, Self::Error> {
-        if ModulusBits::is_valid_bits(key.n().bits()) {
+        if ModulusBits::is_valid_bits(key.n().bit_width()) {
             Ok(StrongKey(key))
         } else {
             Err(WeakKeyError(key))
@@ -371,7 +371,7 @@ impl TryFrom<RsaPublicKey> for StrongKey<RsaPublicKey> {
     type Error = WeakKeyError<RsaPublicKey>;
 
     fn try_from(key: RsaPublicKey) -> Result<Self, Self::Error> {
-        if ModulusBits::is_valid_bits(key.n().bits()) {
+        if ModulusBits::is_valid_bits(key.n().bit_width()) {
             Ok(StrongKey(key))
         } else {
             Err(WeakKeyError(key))
@@ -504,11 +504,11 @@ impl TryFrom<&JsonWebKey<'_>> for RsaPrivateKey {
         let n = BoxedUint::from_be_slice_vartime(modulus);
 
         // Round `n` bitness up to the nearest value divisible by 8
-        let precision = n.bits().div_ceil(8) * 8;
+        let precision = n.bit_width().div_ceil(8) * 8;
         if precision as usize > RsaPublicKey::MAX_SIZE {
             return Err(JwkError::Custom(anyhow::anyhow!(
                 "Modulus precision ({got}) exceeds maximum supported value ({max})",
-                got = n.bits(),
+                got = n.bit_width(),
                 max = RsaPublicKey::MAX_SIZE
             )));
         }

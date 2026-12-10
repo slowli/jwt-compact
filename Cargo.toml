@@ -13,7 +13,7 @@ authors = [
   "Bruno Green",
 ]
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.87"
 license = "Apache-2.0"
 keywords = ["JWT", "token", "authorization"]
 categories = ["web-programming", "cryptography", "no-std"]

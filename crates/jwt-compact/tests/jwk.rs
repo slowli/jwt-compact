@@ -119,7 +119,7 @@ mod rsa_jwk {
             for (i, prime) in primes.iter_mut().enumerate() {
                 let bit_length = todo / (nprimes - i as u32);
                 *prime = crypto_primes::random_prime(rng, crypto_primes::Flavor::Any, bit_length);
-                todo -= prime.bits();
+                todo -= prime.bit_width();
             }
 
             // Makes sure that primes is pairwise unequal.
@@ -139,7 +139,7 @@ mod rsa_jwk {
                 totient *= prime - BoxedUint::from(1_u32);
             }
 
-            if n.bits() != bit_size {
+            if n.bit_width() != bit_size {
                 continue 'next;
             }
 

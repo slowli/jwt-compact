@@ -154,29 +154,6 @@ pub trait AlgorithmExt: Algorithm {
     /// Creates a JWT validator for the specified verifying key and the claims type.
     /// The validator can then be used to validate integrity of one or more tokens.
     fn validator<'a, T>(&'a self, verifying_key: &'a Self::VerifyingKey) -> Validator<'a, Self, T>;
-
-    /// Validates the token integrity against the provided `verifying_key`.
-    #[deprecated = "Use `.validator().validate()` for added flexibility"]
-    fn validate_integrity<T>(
-        &self,
-        token: &UntrustedToken<'_>,
-        verifying_key: &Self::VerifyingKey,
-    ) -> Result<Token<T>, ValidationError>
-    where
-        T: DeserializeOwned;
-
-    /// Validates the token integrity against the provided `verifying_key`.
-    ///
-    /// Unlike [`validate_integrity`](#tymethod.validate_integrity), this method retains more
-    /// information about the original token, in particular, its signature.
-    #[deprecated = "Use `.validator().validate_for_signed_token()` for added flexibility"]
-    fn validate_for_signed_token<T>(
-        &self,
-        token: &UntrustedToken<'_>,
-        verifying_key: &Self::VerifyingKey,
-    ) -> Result<SignedToken<Self, T>, ValidationError>
-    where
-        T: DeserializeOwned;
 }
 
 impl<A: Algorithm> AlgorithmExt for A {
@@ -253,29 +230,6 @@ impl<A: Algorithm> AlgorithmExt for A {
             verifying_key,
             _claims: PhantomData,
         }
-    }
-
-    fn validate_integrity<T>(
-        &self,
-        token: &UntrustedToken<'_>,
-        verifying_key: &Self::VerifyingKey,
-    ) -> Result<Token<T>, ValidationError>
-    where
-        T: DeserializeOwned,
-    {
-        self.validator::<T>(verifying_key).validate(token)
-    }
-
-    fn validate_for_signed_token<T>(
-        &self,
-        token: &UntrustedToken<'_>,
-        verifying_key: &Self::VerifyingKey,
-    ) -> Result<SignedToken<Self, T>, ValidationError>
-    where
-        T: DeserializeOwned,
-    {
-        self.validator::<T>(verifying_key)
-            .validate_for_signed_token(token)
     }
 }
 

@@ -224,8 +224,7 @@
 //! # } // end main()
 //! ```
 
-// `es256k` crypto backend requires `std::sync::LazyLock`
-#![cfg_attr(not(feature = "es256k"), no_std)]
+#![no_std]
 // Documentation settings.
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![doc(html_root_url = "https://docs.rs/jwt-compact/0.9.0-beta.1")]

@@ -2,12 +2,12 @@
 
 This simple crate tests that `jwt-compact` builds and can be used in WASM.
 
-Note that `chrono` and `getrandom` crates need to be configured in [`Cargo.toml`](Cargo.toml)
+Note that `jiff` and `getrandom` crates need to be configured in [`Cargo.toml`](Cargo.toml)
 in order to work with the WASM target:
 
 ```toml
 [dependencies]
-chrono = { version = "0.4.22", features = ["wasmbind"] }
+jiff = { version = "1.1", default-features = false, features = ["js"] }
 getrandom = { version = "0.2", features = ["js"] }
 ```
 

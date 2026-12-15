@@ -23,7 +23,7 @@ jwt-compact = "0.9.0-beta.1"
 ## Basic token lifecycle
 
 ```rust
-use chrono::{Duration, Utc};
+use jiff::{SignedDuration, Timestamp};
 use jwt_compact::{prelude::*, alg::{Hs256, Hs256Key}};
 use serde::{Serialize, Deserialize};
 
@@ -42,8 +42,8 @@ let key = Hs256Key::new(b"super_secret_key_donut_steel");
 // Create a token.
 let header = Header::empty().with_key_id("my-key");
 let claims = Claims::new(CustomClaims { subject: "alice".to_owned() })
-    .set_duration_and_issuance(&time_options, Duration::hours(1))
-    .set_not_before(Utc::now());
+    .set_duration_and_issuance(&time_options, SignedDuration::from_hours(1))
+    .set_not_before(Timestamp::now());
 let token_string = Hs256.token(&header, &claims, &key)?;
 println!("token: {token_string}");
 

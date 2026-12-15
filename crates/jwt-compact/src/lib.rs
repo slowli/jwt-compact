@@ -71,10 +71,13 @@
 //! The crate supports a `no_std` compilation mode. This is controlled by the `clock` feature,
 //! which is on by default.
 //!
-//! - The `clock` feature enables getting the current time using `Utc::now()` from [`chrono`].
-//!   Without it, some [`TimeOptions`] constructors, such as the `Default` impl,
+//! - The `clock` feature enables getting the current time using `Timestamp::now()`
+//!   from [`jiff`]. Without it, some [`TimeOptions`] constructors, such as the `Default` impl,
 //!   are not available. It is still possible to create `TimeOptions` with an explicitly specified
 //!   clock function, or to set / verify time-related [`Claims`] fields manually.
+//!   When targeting WASM in a browser-like environment (`wasm32-unknown-unknown`),
+//!   the `js` feature of `jiff` must be enabled as well; otherwise, getting the current time
+//!   will panic.
 //!
 //! Some `alloc` types are still used in the `no_std` mode, such as `String`, `Vec` and `Cow`.
 //!
@@ -96,7 +99,7 @@
 //! [`k256`]: https://docs.rs/k256/
 //! [`p256`]: https://docs.rs/p256/
 //! [`rsa`]: https://docs.rs/rsa/
-//! [`chrono`]: https://docs.rs/chrono/
+//! [`jiff`]: https://docs.rs/jiff/
 //! [`getrandom`]: https://docs.rs/getrandom/
 //! [source code repository]: https://github.com/slowli/jwt-compact
 //!
@@ -105,7 +108,7 @@
 //! Basic JWT lifecycle:
 //!
 //! ```
-//! use chrono::{Duration, Utc};
+//! use jiff::{SignedDuration, Timestamp};
 //! use jwt_compact::{prelude::*, alg::{Hs256, Hs256Key}};
 //! use serde::{Serialize, Deserialize};
 //!
@@ -126,8 +129,8 @@
 //! // Create a token.
 //! let header = Header::empty().with_key_id("my-key");
 //! let claims = Claims::new(CustomClaims { subject: "alice".to_owned() })
-//!     .set_duration_and_issuance(&time_options, Duration::days(7))
-//!     .set_not_before(Utc::now() - Duration::hours(1));
+//!     .set_duration_and_issuance(&time_options, SignedDuration::from_hours(24 * 7))
+//!     .set_not_before(Timestamp::now() - SignedDuration::from_hours(1));
 //! let token_string = Hs256.token(&header, &claims, &key)?;
 //! println!("token: {token_string}");
 //!
@@ -152,7 +155,7 @@
 //! ## Compact JWT
 //!
 //! ```
-//! # use chrono::Duration;
+//! # use jiff::SignedDuration;
 //! # use hex_buffer_serde::{Hex as _, HexForm};
 //! # use jwt_compact::{prelude::*, alg::{Hs256, Hs256Key}};
 //! # use serde::{Serialize, Deserialize};
@@ -171,7 +174,7 @@
 //! let time_options = TimeOptions::default();
 //! let key = Hs256Key::new(b"super_secret_key_donut_steel");
 //! let claims = Claims::new(CustomClaims { subject: [111; 32] })
-//!     .set_duration_and_issuance(&time_options, Duration::days(7));
+//!     .set_duration_and_issuance(&time_options, SignedDuration::from_hours(24 * 7));
 //! let token = Hs256.token(&Header::empty(), &claims, &key)?;
 //! println!("token: {token}");
 //! let compact_token = Hs256.compact_token(&Header::empty(), &claims, &key)?;
@@ -191,7 +194,7 @@
 //! ## JWT with custom header fields
 //!
 //! ```
-//! # use chrono::Duration;
+//! # use jiff::SignedDuration;
 //! # use jwt_compact::{prelude::*, alg::{Hs256, Hs256Key}};
 //! # use serde::{Deserialize, Serialize};
 //! #[derive(Debug, PartialEq, Serialize, Deserialize)]
@@ -205,7 +208,7 @@
 //! let time_options = TimeOptions::default();
 //! let key = Hs256Key::new(b"super_secret_key_donut_steel");
 //! let claims = Claims::new(CustomClaims { subject: [111; 32] })
-//!     .set_duration_and_issuance(&time_options, Duration::days(7));
+//!     .set_duration_and_issuance(&time_options, SignedDuration::from_hours(24 * 7));
 //! let header = Header::new(HeaderExtensions { custom: true })
 //!     .with_key_id("my-key");
 //! let token = Hs256.token(&header, &claims, &key)?;

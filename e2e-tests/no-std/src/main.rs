@@ -8,11 +8,11 @@ extern crate alloc;
 use alloc::{borrow::ToOwned, string::String};
 
 use anyhow::anyhow;
-use chrono::{DateTime, Duration, TimeZone, Utc};
 use cortex_m as _;
 use cortex_m_rt::entry;
 use cortex_m_semihosting::{debug, hprintln, syscall};
 use embedded_alloc::LlffHeap as Heap;
+use jiff::{SignedDuration, Timestamp};
 #[cfg(feature = "ed25519")]
 use jwt_compact::alg::Ed25519;
 #[cfg(feature = "rsa")]
@@ -67,9 +67,9 @@ mod rsa_helpers {
 }
 
 /// Gets current time via a semihosting syscall.
-fn now() -> DateTime<Utc> {
+fn now() -> Timestamp {
     let epoch_seconds = unsafe { syscall!(TIME) };
-    Utc.timestamp_opt(epoch_seconds as i64, 0).unwrap()
+    Timestamp::from_second(epoch_seconds as i64).unwrap()
 }
 
 /// Sample token claims.
@@ -90,7 +90,7 @@ struct TokenChecker {
 impl TokenChecker {
     fn new() -> Self {
         Self {
-            time_options: TimeOptions::new(Duration::try_seconds(15).unwrap(), now),
+            time_options: TimeOptions::new(SignedDuration::from_secs(15), now),
         }
     }
 
@@ -127,7 +127,7 @@ impl TokenChecker {
         signing_key: &T::SigningKey,
     ) -> anyhow::Result<String> {
         let claims = Claims::new(claims)
-            .set_duration_and_issuance(&self.time_options, Duration::try_minutes(10).unwrap());
+            .set_duration_and_issuance(&self.time_options, SignedDuration::from_mins(10));
 
         let token = alg
             .token(&Header::empty(), &claims, signing_key)

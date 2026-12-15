@@ -1,4 +1,4 @@
-use chrono::{DateTime, Duration, Utc};
+use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use crate::{Claim, ValidationError};
@@ -12,52 +12,53 @@ use crate::{Claim, ValidationError};
 /// # Examples
 ///
 /// ```
-/// # use chrono::{Duration, Utc};
+/// # use jiff::{SignedDuration, Timestamp};
 /// # use jwt_compact::TimeOptions;
 /// // Default options.
 /// let default_options = TimeOptions::default();
 /// let options_with_custom_leeway =
-///     TimeOptions::from_leeway(Duration::try_seconds(5).unwrap());
+///     TimeOptions::from_leeway(SignedDuration::from_secs(5));
 /// // Options that have a fixed time. Can be useful for testing.
-/// let clock_time = Utc::now();
+/// let clock_time = Timestamp::now();
 /// let options_with_stopped_clock =
-///     TimeOptions::new(Duration::try_seconds(10).unwrap(), move || clock_time);
+///     TimeOptions::new(SignedDuration::from_secs(10), move || clock_time);
 /// ```
 #[derive(Debug, Clone, Copy)]
 #[non_exhaustive]
-pub struct TimeOptions<F = fn() -> DateTime<Utc>> {
+pub struct TimeOptions<F = fn() -> Timestamp> {
     /// Leeway to use during validation.
-    pub leeway: Duration,
+    pub leeway: SignedDuration,
     /// Source of the current timestamps.
     pub clock_fn: F,
 }
 
-impl<F: Fn() -> DateTime<Utc>> TimeOptions<F> {
+impl<F: Fn() -> Timestamp> TimeOptions<F> {
     /// Creates options based on the specified time leeway and clock function.
-    pub fn new(leeway: Duration, clock_fn: F) -> Self {
+    pub fn new(leeway: SignedDuration, clock_fn: F) -> Self {
         Self { leeway, clock_fn }
     }
 }
 
 impl TimeOptions {
-    /// Creates options based on the specified time leeway. The clock source is [`Utc::now()`].
+    /// Creates options based on the specified time leeway. The clock source
+    /// is [`Timestamp::now()`].
     #[cfg(feature = "clock")]
     #[cfg_attr(docsrs, doc(cfg(feature = "clock")))]
-    pub fn from_leeway(leeway: Duration) -> Self {
+    pub fn from_leeway(leeway: SignedDuration) -> Self {
         Self {
             leeway,
-            clock_fn: Utc::now,
+            clock_fn: Timestamp::now,
         }
     }
 }
 
-/// Creates options with a default leeway (60 seconds) and the [`Utc::now()`] clock.
+/// Creates options with a default leeway (60 seconds) and the [`Timestamp::now()`] clock.
 ///
 /// This impl is supported on **crate feature `clock`** only.
 #[cfg(feature = "clock")]
 impl Default for TimeOptions {
     fn default() -> Self {
-        Self::from_leeway(Duration::try_seconds(60).unwrap())
+        Self::from_leeway(SignedDuration::from_secs(60))
     }
 }
 
@@ -82,7 +83,7 @@ pub struct Claims<T> {
         skip_serializing_if = "Option::is_none",
         with = "self::serde_timestamp"
     )]
-    pub expiration: Option<DateTime<Utc>>,
+    pub expiration: Option<Timestamp>,
 
     /// Minimum time at which token is valid.
     #[serde(
@@ -91,7 +92,7 @@ pub struct Claims<T> {
         skip_serializing_if = "Option::is_none",
         with = "self::serde_timestamp"
     )]
-    pub not_before: Option<DateTime<Utc>>,
+    pub not_before: Option<Timestamp>,
 
     /// Time of token issuance.
     #[serde(
@@ -100,7 +101,7 @@ pub struct Claims<T> {
         skip_serializing_if = "Option::is_none",
         with = "self::serde_timestamp"
     )]
-    pub issued_at: Option<DateTime<Utc>>,
+    pub issued_at: Option<Timestamp>,
 
     /// Custom claims.
     #[serde(flatten)]
@@ -132,10 +133,15 @@ impl<T> Claims<T> {
 
     /// Sets the `expiration` claim so that the token has the specified `duration`.
     /// The current timestamp is taken from `options`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the resulting expiration time is outside the range supported
+    /// by [`Timestamp`] (years -9999 to 9999).
     #[must_use]
-    pub fn set_duration<F>(self, options: &TimeOptions<F>, duration: Duration) -> Self
+    pub fn set_duration<F>(self, options: &TimeOptions<F>, duration: SignedDuration) -> Self
     where
-        F: Fn() -> DateTime<Utc>,
+        F: Fn() -> Timestamp,
     {
         Self {
             expiration: Some((options.clock_fn)() + duration),
@@ -145,10 +151,19 @@ impl<T> Claims<T> {
 
     /// Atomically sets `issued_at` and `expiration` claims: first to the current time
     /// (taken from `options`), and the second to match the specified `duration` of the token.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the resulting expiration time is outside the range supported
+    /// by [`Timestamp`] (years -9999 to 9999).
     #[must_use]
-    pub fn set_duration_and_issuance<F>(self, options: &TimeOptions<F>, duration: Duration) -> Self
+    pub fn set_duration_and_issuance<F>(
+        self,
+        options: &TimeOptions<F>,
+        duration: SignedDuration,
+    ) -> Self
     where
-        F: Fn() -> DateTime<Utc>,
+        F: Fn() -> Timestamp,
     {
         let issued_at = (options.clock_fn)();
         Self {
@@ -160,7 +175,7 @@ impl<T> Claims<T> {
 
     /// Sets the `nbf` claim.
     #[must_use]
-    pub fn set_not_before(self, moment: DateTime<Utc>) -> Self {
+    pub fn set_not_before(self, moment: Timestamp) -> Self {
         Self {
             not_before: Some(moment),
             ..self
@@ -173,14 +188,14 @@ impl<T> Claims<T> {
     /// or if it is in the past (subject to the provided `options`).
     pub fn validate_expiration<F>(&self, options: &TimeOptions<F>) -> Result<&Self, ValidationError>
     where
-        F: Fn() -> DateTime<Utc>,
+        F: Fn() -> Timestamp,
     {
         self.expiration.map_or(
             Err(ValidationError::NoClaim(Claim::Expiration)),
             |expiration| {
                 let expiration_with_leeway = expiration
-                    .checked_add_signed(options.leeway)
-                    .unwrap_or(DateTime::<Utc>::MAX_UTC);
+                    .checked_add(options.leeway)
+                    .unwrap_or(Timestamp::MAX);
                 if (options.clock_fn)() > expiration_with_leeway {
                     Err(ValidationError::Expired)
                 } else {
@@ -196,12 +211,15 @@ impl<T> Claims<T> {
     /// or if it is in the future (subject to the provided `options`).
     pub fn validate_maturity<F>(&self, options: &TimeOptions<F>) -> Result<&Self, ValidationError>
     where
-        F: Fn() -> DateTime<Utc>,
+        F: Fn() -> Timestamp,
     {
         self.not_before.map_or(
             Err(ValidationError::NoClaim(Claim::NotBefore)),
             |not_before| {
-                if (options.clock_fn)() < not_before - options.leeway {
+                let not_before_with_leeway = not_before
+                    .checked_sub(options.leeway)
+                    .unwrap_or(Timestamp::MIN);
+                if (options.clock_fn)() < not_before_with_leeway {
                     Err(ValidationError::NotMature)
                 } else {
                     Ok(self)
@@ -214,7 +232,7 @@ impl<T> Claims<T> {
 mod serde_timestamp {
     use core::fmt;
 
-    use chrono::{DateTime, Utc, offset::TimeZone};
+    use jiff::Timestamp;
     use serde::{
         Deserializer, Serializer,
         de::{Error as DeError, Visitor},
@@ -222,8 +240,14 @@ mod serde_timestamp {
 
     struct TimestampVisitor;
 
+    impl TimestampVisitor {
+        fn from_second<E: DeError>(value: i64) -> Result<Timestamp, E> {
+            Timestamp::from_second(value).map_err(|_| E::custom("UTC timestamp overflow"))
+        }
+    }
+
     impl Visitor<'_> for TimestampVisitor {
-        type Value = DateTime<Utc>;
+        type Value = Timestamp;
 
         fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
             formatter.write_str("UTC timestamp")
@@ -233,9 +257,7 @@ mod serde_timestamp {
         where
             E: DeError,
         {
-            Utc.timestamp_opt(value, 0)
-                .single()
-                .ok_or_else(|| E::custom("UTC timestamp overflow"))
+            Self::from_second(value)
         }
 
         fn visit_u64<E>(self, value: u64) -> Result<Self::Value, E>
@@ -243,35 +265,31 @@ mod serde_timestamp {
             E: DeError,
         {
             let value = i64::try_from(value).map_err(DeError::custom)?;
-            Utc.timestamp_opt(value, 0)
-                .single()
-                .ok_or_else(|| E::custom("UTC timestamp overflow"))
+            Self::from_second(value)
         }
 
         #[allow(clippy::cast_possible_truncation)]
-        // ^ If truncation occurs, the `timestamp_opt()` won't return a single value anyway
+        // ^ If truncation occurs, `Timestamp::from_second()` will return an error anyway
         fn visit_f64<E>(self, value: f64) -> Result<Self::Value, E>
         where
             E: DeError,
         {
-            Utc.timestamp_opt(value as i64, 0)
-                .single()
-                .ok_or_else(|| E::custom("UTC timestamp overflow"))
+            Self::from_second(value as i64)
         }
     }
 
     #[allow(unknown_lints, clippy::ref_option)] // function signature required by `serde`
     pub fn serialize<S: Serializer>(
-        time: &Option<DateTime<Utc>>,
+        time: &Option<Timestamp>,
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
         // `unwrap` is safe due to `skip_serializing_if` option
-        serializer.serialize_i64(time.unwrap().timestamp())
+        serializer.serialize_i64(time.unwrap().as_second())
     }
 
     pub fn deserialize<'de, D: Deserializer<'de>>(
         deserializer: D,
-    ) -> Result<Option<DateTime<Utc>>, D::Error> {
+    ) -> Result<Option<Timestamp>, D::Error> {
         deserializer.deserialize_i64(TimestampVisitor).map(Some)
     }
 }
@@ -281,7 +299,6 @@ mod tests {
     use alloc::{string::ToString, vec::Vec};
 
     use assert_matches::assert_matches;
-    use chrono::TimeZone;
 
     use super::*;
 
@@ -289,9 +306,9 @@ mod tests {
     fn empty_claims_can_be_serialized() {
         let mut claims = Claims::empty();
         assert!(serde_json::to_string(&claims).is_ok());
-        claims.expiration = Some(Utc::now());
+        claims.expiration = Some(Timestamp::now());
         assert!(serde_json::to_string(&claims).is_ok());
-        claims.not_before = Some(Utc::now());
+        claims.not_before = Some(Timestamp::now());
         assert!(serde_json::to_string(&claims).is_ok());
     }
 
@@ -300,9 +317,9 @@ mod tests {
     fn empty_claims_can_be_serialized_to_cbor() {
         let mut claims = Claims::empty();
         assert!(ciborium::into_writer(&claims, &mut Vec::new()).is_ok());
-        claims.expiration = Some(Utc::now());
+        claims.expiration = Some(Timestamp::now());
         assert!(ciborium::into_writer(&claims, &mut Vec::new()).is_ok());
-        claims.not_before = Some(Utc::now());
+        claims.not_before = Some(Timestamp::now());
         assert!(ciborium::into_writer(&claims, &mut Vec::new()).is_ok());
     }
 
@@ -315,22 +332,22 @@ mod tests {
             ValidationError::NoClaim(Claim::Expiration)
         );
 
-        claims.expiration = Some(DateTime::<Utc>::MAX_UTC);
+        claims.expiration = Some(Timestamp::MAX);
         assert!(claims.validate_expiration(&time_options).is_ok());
 
-        claims.expiration = Some(Utc::now() - Duration::try_hours(1).unwrap());
+        claims.expiration = Some(Timestamp::now() - SignedDuration::from_hours(1));
         assert_matches!(
             claims.validate_expiration(&time_options).unwrap_err(),
             ValidationError::Expired
         );
 
-        claims.expiration = Some(Utc::now() - Duration::try_seconds(10).unwrap());
+        claims.expiration = Some(Timestamp::now() - SignedDuration::from_secs(10));
         // With the default leeway, this claim is still valid.
         assert!(claims.validate_expiration(&time_options).is_ok());
         // If we set leeway lower, then the claim will be considered expired.
         assert_matches!(
             claims
-                .validate_expiration(&TimeOptions::from_leeway(Duration::try_seconds(5).unwrap()))
+                .validate_expiration(&TimeOptions::from_leeway(SignedDuration::from_secs(5)))
                 .unwrap_err(),
             ValidationError::Expired
         );
@@ -338,10 +355,9 @@ mod tests {
         let expiration = claims.expiration.unwrap();
         assert!(
             claims
-                .validate_expiration(&TimeOptions::new(
-                    Duration::try_seconds(3).unwrap(),
-                    move || { expiration }
-                ))
+                .validate_expiration(&TimeOptions::new(SignedDuration::from_secs(3), move || {
+                    expiration
+                }))
                 .is_ok()
         );
     }
@@ -355,29 +371,57 @@ mod tests {
             ValidationError::NoClaim(Claim::NotBefore)
         );
 
-        claims.not_before = Some(Utc::now() + Duration::try_hours(1).unwrap());
+        claims.not_before = Some(Timestamp::now() + SignedDuration::from_hours(1));
         assert_matches!(
             claims.validate_maturity(&time_options).unwrap_err(),
             ValidationError::NotMature
         );
 
-        claims.not_before = Some(Utc::now() + Duration::try_seconds(10).unwrap());
+        claims.not_before = Some(Timestamp::now() + SignedDuration::from_secs(10));
         // With the default leeway, this claim is still valid.
         assert!(claims.validate_maturity(&time_options).is_ok());
         // If we set leeway lower, then the claim will be considered expired.
         assert_matches!(
             claims
-                .validate_maturity(&TimeOptions::from_leeway(Duration::try_seconds(5).unwrap()))
+                .validate_maturity(&TimeOptions::from_leeway(SignedDuration::from_secs(5)))
                 .unwrap_err(),
             ValidationError::NotMature
         );
+
+        // Subtracting the leeway from the minimum timestamp must not panic.
+        claims.not_before = Some(Timestamp::MIN);
+        assert!(claims.validate_maturity(&time_options).is_ok());
     }
+
     #[test]
     fn float_timestamp() {
         let claims = "{\"exp\": 1.691203462e+9}";
         let claims: Claims<Empty> = serde_json::from_str(claims).unwrap();
-        let timestamp = Utc.timestamp_opt(1_691_203_462, 0).single().unwrap();
+        let timestamp = Timestamp::from_second(1_691_203_462).unwrap();
         assert_eq!(claims.expiration, Some(timestamp));
+    }
+
+    #[test]
+    fn timestamp_range_boundaries() {
+        let boundaries = [
+            (Timestamp::MIN.as_second(), "nbf"),
+            (Timestamp::MAX.as_second(), "exp"),
+        ];
+        for (seconds, field) in boundaries {
+            let claims = alloc::format!("{{\"{field}\": {seconds}}}");
+            let claims: Claims<Empty> = serde_json::from_str(&claims).unwrap();
+            let timestamp = claims.expiration.or(claims.not_before).unwrap();
+            assert_eq!(timestamp.as_second(), seconds);
+        }
+
+        // 9999-12-31T23:59:59Z is outside the supported range.
+        let out_of_range = [Timestamp::MIN.as_second() - 1, 253_402_300_799];
+        for seconds in out_of_range {
+            let claims = alloc::format!("{{\"exp\": {seconds}}}");
+            let err = serde_json::from_str::<Claims<Empty>>(&claims).unwrap_err();
+            let err = err.to_string();
+            assert!(err.contains("UTC timestamp overflow"), "{err}");
+        }
     }
 
     #[test]

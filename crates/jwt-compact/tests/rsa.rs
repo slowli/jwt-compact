@@ -153,7 +153,7 @@ fn test_rsa_reference(rsa: Rsa, token: &str) {
         .validate(&token)
         .unwrap();
     assert_eq!(
-        validated_token.claims().issued_at.unwrap().timestamp(),
+        validated_token.claims().issued_at.unwrap().as_second(),
         1_516_239_022
     );
     assert_eq!(

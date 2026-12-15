@@ -420,7 +420,7 @@ impl<T, H> Token<T, H> {
 ///
 /// ```
 /// # use jwt_compact::{alg::{Hs256, Hs256Key, Hs256Signature}, prelude::*};
-/// # use chrono::Duration;
+/// # use jiff::SignedDuration;
 /// # use serde::{Deserialize, Serialize};
 /// #
 /// #[derive(Serialize, Deserialize)]
@@ -431,7 +431,7 @@ impl<T, H> Token<T, H> {
 /// # fn main() -> anyhow::Result<()> {
 /// # let key = Hs256Key::new(b"super_secret_key");
 /// # let claims = Claims::new(MyClaims {})
-/// #     .set_duration_and_issuance(&TimeOptions::default(), Duration::days(7));
+/// #     .set_duration_and_issuance(&TimeOptions::default(), SignedDuration::from_hours(24 * 7));
 /// let token_string: String = // token from an external source
 /// #   Hs256.token(&Header::empty(), &claims, &key)?;
 /// let token = UntrustedToken::new(&token_string)?;

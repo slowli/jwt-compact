@@ -10,6 +10,18 @@ The project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html)
 - Bump minimum supported Rust version to 1.85.
 - Update multiple crypto dependencies.
 - Use `core::error::Error` trait and remove the `std` crate feature as obsolete.
+- **Breaking:** Replace the unmaintained `chrono` dependency with `jiff`. Timestamps in `Claims`
+  and `TimeOptions` are now represented by `jiff::Timestamp`, and durations (token lifetime
+  and leeway) by `jiff::SignedDuration`. The `clock` feature now enables the `std` feature
+  of `jiff`. When targeting WASM in a browser-like environment, the `js` feature of `jiff`
+  must be enabled instead of the `wasmbind` feature of `chrono`.
+- **Breaking:** Timestamps in claims outside the range supported by `jiff::Timestamp`
+  (roughly, years from -9999 to 9999) are now rejected during deserialization.
+
+### Fixed
+
+- Fix a potential panic in `Claims::validate_maturity()` if the `nbf` claim is close
+  to the minimum supported timestamp.
 
 ## 0.9.0-beta.1 - 2024-09-29
 

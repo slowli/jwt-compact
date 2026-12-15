@@ -8,7 +8,7 @@ extern crate alloc;
 use alloc::string::{String, ToString};
 use core::fmt;
 
-use chrono::Duration;
+use jiff::SignedDuration;
 use jwt_compact::{
     Algorithm, AlgorithmExt, Claims, Header, TimeOptions, Token, UntrustedToken,
     alg::{Ed25519, Es256, Es256k, Hs256, Hs384, Hs512, Rsa},
@@ -91,7 +91,7 @@ where
 {
     let secret_key = <T::SigningKey>::try_from(jwk).map_err(to_js_error)?;
     let claims =
-        Claims::new(claims).set_duration(&TimeOptions::default(), Duration::try_hours(1).unwrap());
+        Claims::new(claims).set_duration(&TimeOptions::default(), SignedDuration::from_hours(1));
 
     let token = alg
         .token(&Header::empty(), &claims, &secret_key)

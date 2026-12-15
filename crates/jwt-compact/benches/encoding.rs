@@ -1,7 +1,7 @@
 //! Benchmarks for encoding / decoding logic.
 
-use chrono::{Duration, Utc};
 use criterion::{Criterion, criterion_group, criterion_main};
+use jiff::{SignedDuration, Timestamp};
 use jwt_compact::{
     AlgorithmExt, Claims, Header, TimeOptions, UntrustedToken,
     alg::{Hs256, Hs256Key},
@@ -54,8 +54,8 @@ fn encoding_benches(criterion: &mut Criterion) {
         bencher.iter(|| {
             let header = Header::empty().with_key_id(&key_id);
             let claims = Claims::new(&claims)
-                .set_duration_and_issuance(&time_options, Duration::try_minutes(10).unwrap())
-                .set_not_before(Utc::now() - Duration::try_minutes(10).unwrap());
+                .set_duration_and_issuance(&time_options, SignedDuration::from_mins(10))
+                .set_not_before(Timestamp::now() - SignedDuration::from_mins(10));
             Hs256.token(&header, &claims, &key).unwrap()
         });
     });
@@ -65,8 +65,8 @@ fn encoding_benches(criterion: &mut Criterion) {
         bencher.iter(|| {
             let header = Header::empty().with_key_id(&key_id);
             let claims = Claims::new(&claims)
-                .set_duration_and_issuance(&time_options, Duration::minutes(10))
-                .set_not_before(Utc::now() - Duration::minutes(10));
+                .set_duration_and_issuance(&time_options, SignedDuration::from_mins(10))
+                .set_not_before(Timestamp::now() - SignedDuration::from_mins(10));
             Hs256.compact_token(&header, &claims, &key).unwrap()
         });
     });
@@ -77,8 +77,8 @@ fn decoding_benches(criterion: &mut Criterion) {
     let header = Header::empty().with_key_id(Uuid::new_v4().to_string());
     let time_options = TimeOptions::default();
     let claims = Claims::new(CustomClaims::default())
-        .set_duration_and_issuance(&time_options, Duration::try_minutes(10).unwrap())
-        .set_not_before(Utc::now() - Duration::try_minutes(10).unwrap());
+        .set_duration_and_issuance(&time_options, SignedDuration::from_mins(10))
+        .set_not_before(Timestamp::now() - SignedDuration::from_mins(10));
 
     #[cfg(feature = "ciborium")]
     {

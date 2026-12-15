@@ -22,7 +22,7 @@ rustdoc-args = ["--cfg", "docsrs"]
 anyhow.workspace = true
 base64ct = { workspace = true, features = ["alloc"] }
 ciborium = { workspace = true, optional = true }
-chrono.workspace = true
+jiff.workspace = true
 rand_core.workspace = true
 serde = { workspace = true, features = ["alloc", "derive"] }
 serde_json = { workspace = true, features = ["alloc"] }
@@ -60,12 +60,12 @@ version-sync.workspace = true
 
 [features]
 default = ["clock", "ciborium"]
-# Enables getting the current time using `Utc::now()` from `chrono`.
+# Enables getting the current time using `Timestamp::now()` from `jiff`.
 # Without it, some `TimeOptions` constructors, such as the `Default` impl,
 # are not available. It is still possible to create `TimeOptions`
 # with an excplicitly specified clock function, or to set / verify
 # time-related `Claims` fields manually.
-clock = ["chrono/clock"]
+clock = ["jiff/std"]
 # `secp256k1` crypto backend.
 es256k = ["secp256k1"]
 ed25519-compact = ["dep:ed25519-compact", "getrandom"]

@@ -10,8 +10,8 @@ publish = false
 
 [dependencies]
 anyhow.workspace = true
-chrono.workspace = true
 const-decoder.workspace = true
+jiff.workspace = true
 serde = { workspace = true, features = ["alloc", "derive"] }
 
 # Cortex-M dependencies.

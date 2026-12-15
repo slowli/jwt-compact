@@ -2,7 +2,7 @@
 
 use assert_matches::assert_matches;
 use base64ct::{Base64UrlUnpadded, Encoding};
-use chrono::{TimeZone, Utc};
+use jiff::Timestamp;
 use jwt_compact::{
     Algorithm, AlgorithmExt, ParseError, Thumbprint, ValidationError, alg::*, prelude::*,
 };
@@ -31,7 +31,7 @@ fn hs256_reference() {
     let key = Hs256Key::new(key);
     let validated_token = Hs256.validator::<Obj>(&key).validate(&token).unwrap();
     assert_eq!(
-        validated_token.claims().expiration.unwrap().timestamp(),
+        validated_token.claims().expiration.unwrap().as_second(),
         1_300_819_380
     );
     assert_eq!(validated_token.claims().custom["iss"], json!("joe"));
@@ -73,7 +73,7 @@ fn hs384_reference() {
         .validator::<SampleClaims>(&key)
         .validate(&token)
         .unwrap();
-    assert_eq!(token.claims().issued_at.unwrap().timestamp(), 1_516_239_022);
+    assert_eq!(token.claims().issued_at.unwrap().as_second(), 1_516_239_022);
     assert_eq!(
         token.claims().custom,
         SampleClaims {
@@ -102,7 +102,7 @@ fn hs512_reference() {
         .validator::<SampleClaims>(&key)
         .validate(&token)
         .unwrap();
-    assert_eq!(token.claims().issued_at.unwrap().timestamp(), 1_516_239_122);
+    assert_eq!(token.claims().issued_at.unwrap().as_second(), 1_516_239_122);
     assert_eq!(
         token.claims().custom,
         SampleClaims {
@@ -144,7 +144,7 @@ fn es256_reference() {
         .validate(&token)
         .unwrap();
     assert_eq!(
-        token.claims().expiration.unwrap().timestamp(),
+        token.claims().expiration.unwrap().as_second(),
         1_300_819_380
     );
     let expected_claims = json!({
@@ -183,7 +183,7 @@ fn es256k_reference() {
         .validator::<Obj>(&public_key)
         .validate(&token)
         .unwrap();
-    assert_eq!(token.claims().issued_at.unwrap().timestamp(), 1_561_814_788);
+    assert_eq!(token.claims().issued_at.unwrap().as_second(), 1_561_814_788);
     let expected_claims = json!({
         "bla": "bla",
         "iss": "did:uport:2nQtiQG6Cgm1GYTBaaKAgr76uY7iSexUkqX",
@@ -240,7 +240,7 @@ fn ed25519_reference() {
         .validator::<Obj>(&public_key)
         .validate(&token)
         .unwrap();
-    assert_eq!(token.claims().issued_at.unwrap().timestamp(), 1_561_815_526);
+    assert_eq!(token.claims().issued_at.unwrap().as_second(), 1_561_815_526);
     let expected_claims = json!({
         "foo": "bar",
         "iss": "did:uport:2nQtiQG6Cgm1GYTBaaKAgr76uY7iSexUkqX",
@@ -274,7 +274,7 @@ fn wso2_reference() {
     );
     let claims = token.deserialize_claims_unchecked::<Obj>().unwrap();
 
-    let exp = Utc.timestamp_opt(1452594892, 0).unwrap();
+    let exp = Timestamp::from_second(1452594892).unwrap();
     assert_eq!(claims.expiration, Some(exp));
     assert_eq!(claims.custom["sub"], "admin@carbon.super");
     assert_eq!(claims.custom["http://wso2.org/claims/organization"], "WSO2");

@@ -2,8 +2,8 @@
 
 use assert_matches::assert_matches;
 use base64ct::{Base64UrlUnpadded, Encoding};
-use chrono::{Duration, TimeZone, Utc};
 use hex_buffer_serde::{Hex as _, HexForm};
+use jiff::{SignedDuration, Timestamp};
 use jwt_compact::{Algorithm, ValidationError, prelude::*};
 use rand::{rng, seq::index::sample as sample_indexes};
 use serde::{Deserialize, Serialize};
@@ -29,12 +29,11 @@ pub struct CompactClaims {
 }
 
 pub fn create_claims() -> Claims<CompactClaims> {
-    let now = Utc.with_ymd_and_hms(2020, 9, 1, 10, 0, 0).single().unwrap();
-    let now = now - Duration::nanoseconds(i64::from(now.timestamp_subsec_nanos()));
+    let now: Timestamp = "2020-09-01T10:00:00Z".parse().unwrap();
 
     let mut claims = Claims::new(CompactClaims { subject: [1; 32] });
     claims.issued_at = Some(now);
-    claims.expiration = Some(now + Duration::try_days(7).unwrap());
+    claims.expiration = Some(now + SignedDuration::from_hours(24 * 7));
     claims
 }
 
@@ -117,7 +116,7 @@ pub fn test_algorithm<A: Algorithm>(
         &serde_json::to_vec(&{
             let mut mangled_claims = claims;
             let issued_at = mangled_claims.issued_at.as_mut().unwrap();
-            *issued_at += Duration::try_seconds(1).unwrap();
+            *issued_at += SignedDuration::from_secs(1);
             mangled_claims
         })
         .unwrap(),
